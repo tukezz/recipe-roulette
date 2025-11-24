@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shopping List - Recipe Roulette</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-8">
+  <div class="max-w-4xl mx-auto">
+    <header class="bg-white shadow p-4 rounded-lg mb-6">
+      <h1 class="text-3xl font-bold text-amber-600">🛒 Alış-veriş Siyahısı</h1>
+      <nav class="mt-4">
+        <a href="/" class="text-amber-600 hover:underline mx-2">Ana Səhifə</a>
+        <a href="/api-docs.html" class="text-amber-600 hover:underline mx-2">Axtarış</a>
+      </nav>
+    </header>
+
+    <div class="bg-white shadow rounded-lg p-6 mb-6">
+      <h2 class="text-2xl font-bold mb-4">Reseptləri Seç</h2>
+      <div id="recipe-checkboxes" class="space-y-2">
+      </div>
+      <button 
+        onclick="generateList()" 
+        class="mt-4 bg-amber-500 text-white px-6 py-3 rounded-lg hover:bg-amber-600"
+      >
+        Siyahı Yarat
+      </button>
+    </div>
+    <div id="shopping-list-container" class="hidden bg-white shadow rounded-lg p-6">
+      <h2 class="text-2xl font-bold mb-4">📝 Alış-veriş Siyahısı</h2>
+      <div id="shopping-list" class="space-y-2"></div>
+      
+      <button 
+        onclick="printList()" 
+        class="mt-6 bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600"
+      >
+        🖨️ Çap Et
+      </button>
+    </div>
+  </div>
+
+  <script>
+const API = "http://localhost:3000/api/recipes"
+
+let allRecipes = []
+
+async function loadRecipes() {
+  try {
+    const res = await fetch(API)
+    allRecipes = await res.json()
+
+    const container = document.getElementById("recipe-checkboxes")
+    
+    container.innerHTML = allRecipes.map(r => `
+      <label class="flex items-center space-x-2 p-2 hover:bg-gray-50 rounded cursor-pointer">
+        <input type="checkbox" value="${r.id}" class="w-4 h-4">
+        <span>${r.name} (${r.category})</span>
+      </label>
+    `).join("");
+  } catch (err) {
+    alert("Reseptlər yüklənə bilmədi!")
+  }
+}
+
+
+async function generateList() {
+  const checkboxes = document.querySelectorAll("#recipe-checkboxes input:checked")
+  
+  const recipeIds = Array.from(checkboxes).map(cb => cb.value)
+  
+  if (recipeIds.length === 0) {
+    alert("Ən azı 1 resept seçin!")
+    return;
+  }
+
+  try {
+    const res = await fetch(API + "/shopping-list", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recipeIds })
+    })
+   
+    const data = await res.json()
+   
+    displayShoppingList(data)
+  } catch (err) {
+    alert("Xəta baş verdi!")
+  }
+}
+
+
+function displayShoppingList(data) {
+  const container = document.getElementById("shopping-list-container")
+  const listDiv = document.getElementById("shopping-list")
+  
+  container.classList.remove("hidden")
+  
+  listDiv.innerHTML = `
+    <!-- Seçilmiş reseptlərin adlarını göstəririk -->
+    <div class="mb-4 p-4 bg-blue-50 rounded">
+      <strong>Seçilmiş reseptlər:</strong> ${data.recipes.map(r => r.name).join(", ")}
+    </div>
+    
+    <!-- Ingredientləri checkbox-larla göstəririk -->
+    <ul class="space-y-2">
+      ${data.shoppingList.map(item => `
+        <li class="flex items-start p-3 bg-gray-50 rounded">
+          <!-- İstifadəçi alınmış məhsulu işarələyə bilsin deyə checkbox -->
+          <input type="checkbox" class="mt-1 mr-3">
+          <div class="flex-1">
+            <!-- İngredient adı və neçə reseptdə istifadə olunduğunu göstəririk -->
+            <strong>${item.ingredient}</strong> 
+            <span class="text-gray-600">(${item.count}x)</span>
+            
+            <!-- Bu ingredientin hansı reseptlərdə işlənildiyini göstəririk -->
+            <div class="text-sm text-gray-500">
+              ${item.recipes.join(", ")}
+            </div>
+          </div>
+        </li>
+      `).join("")}
+    </ul>
+  `
+}
+
+
+function printList() {
+  window.print()
+}
+loadRecipes()
+  </script>
+</body>
+</html>

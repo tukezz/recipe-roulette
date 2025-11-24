@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meal Planner - Recipe Roulette</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-8">
+  <div class="max-w-6xl mx-auto">
+    <header class="bg-white shadow p-4 rounded-lg mb-6">
+      <h1 class="text-3xl font-bold text-amber-600">📅 Həftəlik Yemək Planı</h1>
+      <nav class="mt-4">
+        <a href="/" class="text-amber-600 hover:underline mx-2">Ana Səhifə</a>
+        <a href="/shopping-list.html" class="text-amber-600 hover:underline mx-2">Alış-veriş</a>
+      </nav>
+    </header>
+
+    <div class="bg-white shadow rounded-lg p-6 mb-6">
+      <h2 class="text-2xl font-bold mb-4">Parametrlər</h2>
+      <div class="flex gap-4">
+        <div>
+          <label class="block text-sm mb-2">Gün sayı (max 7):</label>
+          <input 
+            type="number" 
+            id="days" 
+            value="7" 
+            min="1" 
+            max="7"
+            class="border px-4 py-2 rounded w-24"
+          />
+        </div>
+        <div>
+          <label class="block text-sm mb-2">Gündə yemək sayı (max 4):</label>
+          <input 
+            type="number" 
+            id="mealsPerDay" 
+            value="3" 
+            min="1" 
+            max="4"
+            class="border px-4 py-2 rounded w-24"
+          />
+        </div>
+        <div class="flex items-end">
+          <button 
+            onclick="generatePlan()" 
+            class="bg-amber-500 text-white px-6 py-2 rounded hover:bg-amber-600"
+          >
+            Plan Yarat
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="meal-plan-container" class="hidden">
+      <div id="meal-plan" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      
+      <div class="mt-6">
+        <button 
+          onclick="generateShoppingFromPlan()" 
+          class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600"
+        >
+          🛒 Alış-veriş Siyahısı
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+const API = "http://localhost:3000/api/recipes"
+let currentPlan = null
+
+async function generatePlan() {
+  const days = parseInt(document.getElementById("days").value)
+  const mealsPerDay = parseInt(document.getElementById("mealsPerDay").value)
+
+  if (days > 7) {
+    alert("Maksimum 7 gün seçə bilərsiniz!")
+    return;
+  }
+  
+  if (mealsPerDay > 4) {
+    alert("Gündə maksimum 4 yemək seçə bilərsiniz!")
+    return;
+  }
+
+  try {
+    const res = await fetch(API + "/meal-plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ days, mealsPerDay })
+    })
+
+    const data = await res.json()
+
+    if (!res.ok) {
+      alert(data.message || "Plan yaradıla bilmədi!");
+      return;
+    }
+    
+    currentPlan = data
+    
+    displayPlan(data);
+  } catch (err) {
+    alert("Plan yaradıla bilmədi: " + err.message)
+  }
+}
+
+
+function displayPlan(data) {
+  const container = document.getElementById("meal-plan-container")
+  const planDiv = document.getElementById("meal-plan")
+  
+  container.classList.remove("hidden")
+  
+  planDiv.innerHTML = data.plan.map(day => `
+    <div class="bg-white shadow rounded-lg p-6">
+      <!-- Günün adı (Gün 1, Gün 2, və s.) -->
+      <h3 class="text-xl font-bold text-amber-600 mb-4">${day.day}</h3>
+      
+      <!-- Həmin günün bütün yeməkləri -->
+      <div class="space-y-3">
+        ${day.meals.map(meal => `
+          <div class="border-l-4 border-amber-400 pl-3">
+            <!-- Yemək növü (səhər yeməyi, nahar, şam yeməyi) -->
+            <div class="text-sm text-gray-600">${meal.mealLabel || getMealTypeLabel(meal.mealType)}</div>
+            
+            <!-- Reseptin adı -->
+            <div class="font-semibold">${meal.recipe.name}</div>
+            
+            <!-- Kateqoriya və hazırlıq müddəti -->
+            <div class="text-sm text-gray-500">
+              <span class="bg-amber-100 px-2 py-1 rounded text-xs">${meal.recipe.category}</span>
+              ⏱️ ${meal.recipe.prepTime + meal.recipe.cookTime} dəq
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `).join("")
+}
+
+
+function getMealTypeLabel(type) {
+  const labels = {
+    breakfast: "☀️ Səhər yeməyi",
+    lunch: "🌤️ Nahar",
+    dinner: "🌙 Şam yeməyi",
+    dessert: "🍰 Desert"
+  }
+  
+  return labels[type] || type
+}
+
+
+function generateShoppingFromPlan() {
+  if (!currentPlan) return
+  
+  const recipeIds = currentPlan.plan
+    .flatMap(day => day.meals.map(m => m.recipe.id))
+  
+  sessionStorage.setItem("selectedRecipes", JSON.stringify(recipeIds))
+  
+  window.location.href = "/shopping-list.html"
+}
+  </script>
+</body>
+</html>
